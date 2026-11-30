@@ -126,6 +126,12 @@
   <data name="ModelsFoundFormat" xml:space="preserve">
     <value>{0} models found</value>
   </data>
+  <data name="ModelRetiredTitle" xml:space="preserve">
+    <value>Model no longer available</value>
+  </data>
+  <data name="ModelRetiredFormat" xml:space="preserve">
+    <value>Your saved model “{0}” is no longer offered by the provider. Choose another model and save.</value>
+  </data>
   <data name="ModelsFailedFormat" xml:space="preserve">
     <value>Could not list models: {0}</value>
   </data>

@@ -9,6 +9,7 @@ namespace Idefix.App.ViewModels;
 public sealed partial class ProfileViewModel : ObservableObject
 {
     private readonly AppServices services;
+    private ModelListing? lastListing;
 
     public ProfileViewModel(AppServices services)
     {
@@ -21,6 +22,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         this.PrePrompt = string.Empty;
         this.Status = string.Empty;
         this.UpdateStatus = string.Empty;
+        this.RetiredModelWarning = string.Empty;
         this.Load();
     }
 
@@ -75,6 +77,12 @@ public sealed partial class ProfileViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRetiredModel))]
+    public partial string RetiredModelWarning { get; set; }
+
+    public bool HasRetiredModel => !string.IsNullOrEmpty(this.RetiredModelWarning);
+
     public bool NeedsSetup => !this.services.IsConfigured;
 
     public void Load()
@@ -104,18 +112,36 @@ public sealed partial class ProfileViewModel : ObservableObject
         this.IsBusy = true;
         try
         {
-            var models = await this.services.Models.ListModelsAsync(this.BuildLlm(), CancellationToken.None);
-            this.AvailableModels.Clear();
-            foreach (var model in models)
-            {
-                this.AvailableModels.Add(model);
-            }
-
-            this.Status = Strings.Format("ModelsFoundFormat", models.Count);
+            var listing = await this.services.Models.ListModelsAsync(this.BuildLlm(), CancellationToken.None);
+            this.ShowModels(listing);
+            this.Status = Strings.Format("ModelsFoundFormat", listing.Models.Count);
         }
         catch (Exception ex)
         {
             this.Status = Strings.Format("ModelsFailedFormat", ex.Message);
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "An unreachable provider must not disturb opening the profile.")]
+    public async Task RefreshModelsAsync()
+    {
+        if (!this.services.IsConfigured || this.IsBusy)
+        {
+            return;
+        }
+
+        this.IsBusy = true;
+        try
+        {
+            this.ShowModels(await this.services.Models.ListModelsAsync(this.services.Settings.Llm, CancellationToken.None));
+        }
+        catch (Exception)
+        {
+            this.lastListing = null;
         }
         finally
         {
@@ -139,6 +165,7 @@ public sealed partial class ProfileViewModel : ObservableObject
 
         await this.services.UpdateSettingsAsync(settings);
         this.Status = Strings.Get("Saved");
+        this.UpdateRetiredModelWarning();
         this.OnPropertyChanged(nameof(this.NeedsSetup));
         if (previousLanguage != settings.Language)
         {
@@ -155,6 +182,35 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private static int ContextTokens(double value) =>
         double.IsNaN(value) || value < 1_000 ? LlmSettings.DefaultContextTokens : (int)Math.Min(value, int.MaxValue);
+
+    private void ShowModels(ModelListing listing)
+    {
+        // Refilling the items of an editable ComboBox clears its text, which would wipe the chosen model.
+        var chosen = this.ChatModel;
+        this.AvailableModels.Clear();
+        foreach (var model in listing.Models)
+        {
+            this.AvailableModels.Add(model);
+        }
+
+        this.ChatModel = chosen;
+        if (!string.IsNullOrWhiteSpace(this.Endpoint) && this.BuildLlm().EffectiveEndpoint != listing.Endpoint)
+        {
+            this.Endpoint = listing.Endpoint.ToString();
+        }
+
+        this.lastListing = listing;
+        this.UpdateRetiredModelWarning();
+    }
+
+    private void UpdateRetiredModelWarning()
+    {
+        var saved = this.services.Settings.Llm;
+        var applies = this.lastListing is { } listing
+            && (listing.Endpoint == saved.EffectiveEndpoint || listing.Endpoint == new Uri(saved.EffectiveEndpoint, "v1/"))
+            && listing.HasRetired(saved.ChatModel);
+        this.RetiredModelWarning = applies ? Strings.Format("ModelRetiredFormat", saved.ChatModel) : string.Empty;
+    }
 
     private LlmSettings BuildLlm()
     {

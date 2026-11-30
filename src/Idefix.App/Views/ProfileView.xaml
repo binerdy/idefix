@@ -50,6 +50,8 @@
           <NumberBox Grid.Column="1" Header="{x:Bind services:Strings.Get('ContextWindow')}" Minimum="1000" SmallChange="1000" LargeChange="32000"
                      SpinButtonPlacementMode="Hidden" Value="{x:Bind ViewModel.MaxContextTokens, Mode=TwoWay}" />
         </Grid>
+        <InfoBar IsOpen="{x:Bind ViewModel.HasRetiredModel, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                 Title="{x:Bind services:Strings.Get('ModelRetiredTitle')}" Message="{x:Bind ViewModel.RetiredModelWarning, Mode=OneWay}" />
         <TextBlock Text="{x:Bind services:Strings.Get('ContextWindowHint')}" Style="{StaticResource HintTextStyle}" />
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Content="{x:Bind services:Strings.Get('DiscoverModels')}" Command="{x:Bind ViewModel.DiscoverModelsCommand}" />
