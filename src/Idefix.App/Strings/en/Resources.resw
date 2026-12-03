@@ -132,6 +132,33 @@
   <data name="ModelRetiredFormat" xml:space="preserve">
     <value>Your saved model “{0}” is no longer offered by the provider. Choose another model and save.</value>
   </data>
+  <data name="SearchSection" xml:space="preserve">
+    <value>Document search</value>
+  </data>
+  <data name="SearchMode" xml:space="preserve">
+    <value>Find sections by</value>
+  </data>
+  <data name="SearchKeywords" xml:space="preserve">
+    <value>Keywords (local, no extra model)</value>
+  </data>
+  <data name="SearchKeywordsAndMeaning" xml:space="preserve">
+    <value>Keywords and meaning (embedding model)</value>
+  </data>
+  <data name="SearchModeHint" xml:space="preserve">
+    <value>Meaning also finds sections that use other words or another language. Every section is sent once to the embedding model; the resulting index stays on this computer.</value>
+  </data>
+  <data name="EmbeddingModel" xml:space="preserve">
+    <value>Embedding model</value>
+  </data>
+  <data name="EmbeddingModelHint" xml:space="preserve">
+    <value>Uses the same provider and key as the chat model. Choosing another model builds the index again.</value>
+  </data>
+  <data name="LibraryIndexingFormat" xml:space="preserve">
+    <value>Indexing meaning {0}/{1}…</value>
+  </data>
+  <data name="LibraryMeaningFailedFormat" xml:space="preserve">
+    <value>{0} documents · {1} sections ready, keywords only: {2}</value>
+  </data>
   <data name="ModelsFailedFormat" xml:space="preserve">
     <value>Could not list models: {0}</value>
   </data>

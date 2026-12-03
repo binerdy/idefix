@@ -50,12 +50,13 @@ internal sealed class SectionTools
     private static string Describe(List<DocumentSection> sections, int total) =>
         sections.Count == 0 ? "No further sections found." : DocumentContext.Build(sections, total).Text;
 
-    private string SearchSections([Description("Keywords in the language of the documents. Try synonyms and parts of compound words.")] string query)
+    private async Task<string> SearchSections([Description("Keywords in the language of the documents. Try synonyms and parts of compound words.")] string query, CancellationToken cancellationToken)
     {
         var available = this.collector.Available;
 
         // Searching everything and dropping known sections afterwards keeps the index and its word weights unchanged.
-        var unseen = this.search.Search(query, available, available.Count).Where(s => !this.collector.IsChosen(s)).Take(this.limit);
+        var found = await this.search.SearchAsync(query, available, available.Count, cancellationToken);
+        var unseen = found.Where(s => !this.collector.IsChosen(s)).Take(this.limit);
         return Describe(this.collector.Add(unseen), available.Count);
     }
 

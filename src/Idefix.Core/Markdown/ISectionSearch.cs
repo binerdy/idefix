@@ -2,5 +2,5 @@
 
 public interface ISectionSearch
 {
-    IReadOnlyList<DocumentSection> Search(string query, IReadOnlyList<DocumentSection> sections, int limit);
+    Task<IReadOnlyList<DocumentSection>> SearchAsync(string query, IReadOnlyList<DocumentSection> sections, int limit, CancellationToken cancellationToken);
 }

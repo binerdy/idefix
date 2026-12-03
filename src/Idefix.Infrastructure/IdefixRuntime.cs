@@ -25,7 +25,9 @@ public sealed class IdefixRuntime : IDisposable
         ISectionStore sections,
         LuceneSectionSearch search,
         IAnswerEngine answerEngine,
-        KnowledgeWatcher watcher)
+        KnowledgeWatcher watcher,
+        EmbeddingIndex? embeddings,
+        HybridSectionSearch? hybrid)
     {
         this.Settings = settings;
         this.Catalog = catalog;
@@ -34,6 +36,8 @@ public sealed class IdefixRuntime : IDisposable
         this.Sections = sections;
         this.AnswerEngine = answerEngine;
         this.search = search;
+        this.Embeddings = embeddings;
+        this.Hybrid = hybrid;
         this.watcher = watcher;
         this.watcher.Changed += (_, _) => this.KnowledgeChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -52,7 +56,11 @@ public sealed class IdefixRuntime : IDisposable
 
     public IAnswerEngine AnswerEngine { get; }
 
-    public static IdefixRuntime Create(IdefixSettings settings, HttpClient httpClient, TimeProvider timeProvider)
+    public EmbeddingIndex? Embeddings { get; }
+
+    public HybridSectionSearch? Hybrid { get; }
+
+    public static IdefixRuntime Create(IdefixSettings settings, HttpClient httpClient, TimeProvider timeProvider, string dataDirectory)
     {
         Directory.CreateDirectory(settings.RootDirectory);
         var catalog = new FileSystemKnowledgeCatalog();
@@ -60,15 +68,20 @@ public sealed class IdefixRuntime : IDisposable
         var library = new DocumentLibrary(settings.RootDirectory, catalog, parser);
         var sections = new MarkdownSectionStore();
         var search = new LuceneSectionSearch();
+        var usesMeaning = settings.Search == SearchMode.KeywordsAndMeaning && !string.IsNullOrWhiteSpace(settings.Llm.EmbeddingModel);
+        var embeddings = usesMeaning
+            ? new EmbeddingIndex(Path.Combine(dataDirectory, "embeddings"), new OpenAiCompatibleEmbeddingClient(httpClient, settings.Llm))
+            : null;
+        var hybrid = embeddings is null ? null : new HybridSectionSearch(search, embeddings);
         var engine = new SemanticKernelAnswerEngine(
             LlmClients.CreateKernel(settings.Llm, httpClient),
             library,
             sections,
-            search,
+            (ISectionSearch?)hybrid ?? search,
             new AnswerEngineOptions(settings.PrePrompt, settings.Llm.MaxContextTokens),
             timeProvider);
         var watcher = new KnowledgeWatcher(settings.RootDirectory, TimeSpan.FromSeconds(2), timeProvider);
-        return new IdefixRuntime(settings, catalog, parser, library, sections, search, engine, watcher);
+        return new IdefixRuntime(settings, catalog, parser, library, sections, search, engine, watcher, embeddings, hybrid);
     }
 
     public IReadOnlyList<KnowledgePlugin> Plugins() => this.Catalog.DiscoverPlugins(this.Settings.RootDirectory);
@@ -80,6 +93,7 @@ public sealed class IdefixRuntime : IDisposable
     {
         this.watcher.Dispose();
         this.search.Dispose();
+        this.Embeddings?.Dispose();
         (this.Sections as IDisposable)?.Dispose();
     }
 }

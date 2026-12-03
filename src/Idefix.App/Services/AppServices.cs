@@ -2,6 +2,7 @@
 using System.Globalization;
 using Idefix.Core.Chat;
 using Idefix.Core.Knowledge;
+using Idefix.Core.Markdown;
 using Idefix.Core.Settings;
 using Idefix.Core.Updates;
 using Idefix.Infrastructure;
@@ -109,7 +110,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         var previous = this.Settings;
         this.Settings = settings;
         await this.settingsStore.SaveAsync(settings, this.lifetime.Token);
-        if (previous.RootDirectory != settings.RootDirectory || previous.Llm != settings.Llm || previous.PrePrompt != settings.PrePrompt)
+        if (previous.RootDirectory != settings.RootDirectory || previous.Llm != settings.Llm || previous.PrePrompt != settings.PrePrompt || previous.Search != settings.Search)
         {
             this.RebuildRuntime(readLibrary: true);
         }
@@ -172,10 +173,8 @@ public sealed partial class AppServices : ObservableObject, IDisposable
                 var snapshot = await Task.Run(() => runtime.Library.LoadAsync(plugins: null, progress, this.lifetime.Token), this.lifetime.Token);
                 var sections = await Task.Run(() => runtime.Sections.SynchronizeAsync(snapshot.Documents, this.lifetime.Token), this.lifetime.Token);
                 await runtime.Sections.PruneAsync(snapshot.Documents.Select(d => d.Document).ToList(), this.lifetime.Token);
-                var tokens = sections.Sum(s => s.EstimatedTokens);
-                var status = snapshot.Failures.Count > 0
-                    ? Strings.Format("LibraryFailuresFormat", snapshot.Failures.Count, snapshot.Failures[0].Reason.ReplaceLineEndings(" "))
-                    : Strings.Format("LibraryReadyFormat", snapshot.Documents.Count, sections.Count, FormatTokens(tokens));
+                var meaningFailure = await this.IndexMeaningAsync(runtime, sections, started);
+                var status = LibraryStatusFor(snapshot, sections, meaningFailure);
                 this.OnUi(() => this.LibraryStatus = status);
             }
             while (this.readPending && ReferenceEquals(runtime, this.Runtime));
@@ -279,6 +278,18 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         return IdefixSettings.CreateDefault(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), await WindowsFirstNameAsync());
     }
 
+    private static string LibraryStatusFor(LibrarySnapshot snapshot, IReadOnlyList<DocumentSection> sections, string? meaningFailure)
+    {
+        if (snapshot.Failures.Count > 0)
+        {
+            return Strings.Format("LibraryFailuresFormat", snapshot.Failures.Count, snapshot.Failures[0].Reason.ReplaceLineEndings(" "));
+        }
+
+        return meaningFailure is null
+            ? Strings.Format("LibraryReadyFormat", snapshot.Documents.Count, sections.Count, FormatTokens(sections.Sum(s => s.EstimatedTokens)))
+            : Strings.Format("LibraryMeaningFailedFormat", snapshot.Documents.Count, sections.Count, meaningFailure.ReplaceLineEndings(" "));
+    }
+
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Account details are optional; the account name is a fine fallback.")]
     private static async Task<string> WindowsFirstNameAsync()
     {
@@ -298,6 +309,32 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         return Environment.UserName;
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Without the embedding model the keyword search still answers; the reason is shown in the status.")]
+    private async Task<string?> IndexMeaningAsync(IdefixRuntime runtime, IReadOnlyList<DocumentSection> sections, long started)
+    {
+        if (runtime.Embeddings is not { } embeddings)
+        {
+            return null;
+        }
+
+        var progress = new Progress<LibraryProgress>(p =>
+        {
+            if (this.Time.GetElapsedTime(started) >= ReadingStatusDelay)
+            {
+                this.OnUi(() => this.LibraryStatus = Strings.Format("LibraryIndexingFormat", p.Completed, p.Total));
+            }
+        });
+        try
+        {
+            await Task.Run(() => embeddings.EnsureAsync(sections, progress, this.lifetime.Token), this.lifetime.Token);
+            return null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ex.Message;
+        }
+    }
+
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "An invalid provider configuration leaves the app usable in setup mode.")]
     private void RebuildRuntime(bool readLibrary)
     {
@@ -315,7 +352,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
 
         try
         {
-            this.Runtime = IdefixRuntime.Create(this.Settings, this.HttpClient, this.Time);
+            this.Runtime = IdefixRuntime.Create(this.Settings, this.HttpClient, this.Time, DataDirectory);
             this.Runtime.KnowledgeChanged += this.OnKnowledgeChanged;
             if (readLibrary)
             {

@@ -13,6 +13,9 @@ public sealed class LuceneSectionSearch : ISectionSearch, IDisposable
 
     public int Builds { get; private set; }
 
+    public Task<IReadOnlyList<DocumentSection>> SearchAsync(string query, IReadOnlyList<DocumentSection> sections, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult(this.Search(query, sections, limit));
+
     public IReadOnlyList<DocumentSection> Search(string query, IReadOnlyList<DocumentSection> sections, int limit)
     {
         lock (this.gate)

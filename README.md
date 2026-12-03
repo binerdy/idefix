@@ -14,6 +14,7 @@ Idefix is a local-first, privacy-focused desktop RAG client. Point it at a folde
 ## Features
 
 - **Local search, no embeddings**: for each question a local keyword search (Lucene.NET, German stemming) finds the best sections; only those are sent, without an extra model call.
+- **Search by meaning (optional)**: pick an embedding model in the profile and Idefix also finds sections that use other words or another language, combining both rankings. The index is stored on your computer and falls back to keywords if the model is unreachable.
 - **Ping-pong** ("Nachdenken"): the model answers right away if the sections are enough; otherwise it may search again or open the table of contents, for up to two more rounds. Each round shows up live in the conversation.
 - **Markdown stays in sync**: sections follow added, changed and deleted documents automatically; "Markdown neu erstellen" in the Library regenerates them on demand.
 - **Citations** like `[Mietrecht.pdf, p. 4]` open an in-app viewer with the cited lines highlighted, plus "Open original file".
@@ -74,6 +75,7 @@ Every change reaches `main` through a pull request; each signed release is appro
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. In detail:
 
 - **Questions and document sections** go to the language model endpoint you configure in your profile (for example a local Ollama or your organisation's server), and only when you ask a question.
+- **Search by meaning** (optional, off by default) sends each section once to the embedding model on that same endpoint to build an index; the index is stored on your computer.
 - **The model list** is requested from that same endpoint when you click "Modelle suchen".
 - **Update checks** contact GitHub Releases at startup and every four hours to download new versions of Idefix. No personal data or document content is sent.
 

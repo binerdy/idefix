@@ -9,7 +9,7 @@ internal sealed class SectionChooser(Kernel kernel, ISectionSearch search, Answe
 {
     public async Task<IReadOnlyList<DocumentSection>> ChooseAsync(string question, SectionCollector collector, CancellationToken cancellationToken)
     {
-        var found = search.Search(question, collector.Available, options.SearchLimit);
+        var found = await search.SearchAsync(question, collector.Available, options.SearchLimit, cancellationToken);
         return found.Count > 0 ? found : await this.AskModelAsync(question, collector, cancellationToken);
     }
 

@@ -37,6 +37,13 @@ Every provider, Ollama included, SHALL require a non-empty API key before chats 
 - **WHEN** no API key is entered
 - **THEN** the app shows the setup hint and does not start indexing
 
+### Requirement: Search mode
+The Profile tab SHALL offer the search mode "Keywords" (default) or "Keywords and meaning" and, for the latter, an embedding model. Models whose id contains "embed" are offered as embedding models and kept out of the chat model list. While search by meaning is on, the retired-model warning also covers the embedding model.
+
+#### Scenario: Embedding model suggested
+- **WHEN** the provider lists `chat-large` and `text-embed-small`
+- **THEN** `chat-large` is offered as chat model and `text-embed-small` as embedding model
+
 ### Requirement: Settings tab
 The Settings tab SHALL contain language (System, English, Deutsch (Schweiz)) and the nightly-build opt-in. Language applies immediately. The theme follows daylight and has no setting (see celestial-background).
 
