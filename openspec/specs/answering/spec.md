@@ -6,7 +6,7 @@ Answer questions from the relevant Markdown sections of the user's active docume
 ## Requirements
 
 ### Requirement: Local section search
-When the active sections together exceed a small threshold (8k tokens), the system SHALL search them locally and send the best matches (at most eight) with the question. The search ranks by BM25 over stemmed words (70 %) and groups of three letters (30 %), counts titles twice, folds umlauts and ignores stop words. No model call and no embeddings are used. The index is kept in memory and rebuilt when the sections change. Small libraries are sent completely without this step.
+When the active sections together exceed a small threshold (8k tokens), the system SHALL search them locally and send the best matches (at most eight) with the question. The search ranks by BM25 over stemmed words (70 %) and groups of three letters (30 %), counts titles twice, folds umlauts and ignores stop words. In the default search mode "Keywords" no model call and no embeddings are used. The index is kept in memory and rebuilt when the sections change. Small libraries are sent completely without this step.
 
 #### Scenario: Only matching sections are sent
 - **WHEN** the question mentions "Kündigungsfrist" and one of 42 sections contains it
@@ -27,6 +27,17 @@ When the active sections together exceed a small threshold (8k tokens), the syst
 #### Scenario: Disabled plugins stay private
 - **WHEN** `Kochen` is switched off for the chat
 - **THEN** none of its text is searched or sent
+
+### Requirement: Search by meaning (optional)
+With the search mode "Keywords and meaning" and an embedding model set, the system SHALL also rank sections by the cosine similarity of their embeddings to the question and merge both rankings with reciprocal rank fusion. Each section is embedded once through the provider's OpenAI-compatible `/embeddings` endpoint with the chat model's endpoint and key. Vectors are stored per embedding model in the data folder and recomputed only when a section changes. If the embedding model cannot be reached, the keyword search alone SHALL be used and the library status says so.
+
+#### Scenario: Other words
+- **WHEN** the question shares no word with the section that answers it
+- **THEN** search by meaning still finds that section
+
+#### Scenario: Embedding model unreachable
+- **WHEN** the embeddings endpoint fails
+- **THEN** the answer uses the keyword results instead of failing
 
 ### Requirement: Ping-pong (Nachdenken)
 With "Nachdenken" on (the default), the model MAY answer right away or use tools to search again, open the table of contents and read sections from it, for up to two further rounds. The round after that SHALL answer. Text written before a tool call is not part of the answer. With "Nachdenken" off the model is called exactly once after the local search. Every round that adds sections SHALL appear live in the conversation and be stored with the answer.

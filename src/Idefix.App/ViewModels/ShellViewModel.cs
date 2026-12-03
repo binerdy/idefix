@@ -120,6 +120,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         this.Profile.Load();
         this.Section = ShellSection.Profile;
+        _ = this.Profile.RefreshModelsAsync();
     }
 
     [RelayCommand]

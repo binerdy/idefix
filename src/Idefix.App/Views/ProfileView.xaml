@@ -50,10 +50,24 @@
           <NumberBox Grid.Column="1" Header="{x:Bind services:Strings.Get('ContextWindow')}" Minimum="1000" SmallChange="1000" LargeChange="32000"
                      SpinButtonPlacementMode="Hidden" Value="{x:Bind ViewModel.MaxContextTokens, Mode=TwoWay}" />
         </Grid>
+        <InfoBar IsOpen="{x:Bind ViewModel.HasRetiredModel, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                 Title="{x:Bind services:Strings.Get('ModelRetiredTitle')}" Message="{x:Bind ViewModel.RetiredModelWarning, Mode=OneWay}" />
         <TextBlock Text="{x:Bind services:Strings.Get('ContextWindowHint')}" Style="{StaticResource HintTextStyle}" />
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Content="{x:Bind services:Strings.Get('DiscoverModels')}" Command="{x:Bind ViewModel.DiscoverModelsCommand}" />
           <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+        </StackPanel>
+
+        <TextBlock Text="{x:Bind services:Strings.Get('SearchSection')}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <StackPanel Spacing="6">
+          <ComboBox Header="{x:Bind services:Strings.Get('SearchMode')}" ItemsSource="{x:Bind ViewModel.SearchModes}"
+                    SelectedIndex="{x:Bind ViewModel.SearchModeIndex, Mode=TwoWay}" MinWidth="260" />
+          <TextBlock Text="{x:Bind services:Strings.Get('SearchModeHint')}" Style="{StaticResource HintTextStyle}" />
+        </StackPanel>
+        <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.UsesMeaning, Mode=OneWay}">
+          <ComboBox Header="{x:Bind services:Strings.Get('EmbeddingModel')}" IsEditable="True" MinWidth="260"
+                    ItemsSource="{x:Bind ViewModel.EmbeddingModels}" Text="{x:Bind ViewModel.EmbeddingModel, Mode=TwoWay}" />
+          <TextBlock Text="{x:Bind services:Strings.Get('EmbeddingModelHint')}" Style="{StaticResource HintTextStyle}" />
         </StackPanel>
 
         <TextBlock Text="{x:Bind services:Strings.Get('Behaviour')}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />

@@ -126,6 +126,39 @@
   <data name="ModelsFoundFormat" xml:space="preserve">
     <value>{0} Modelle gefunden</value>
   </data>
+  <data name="ModelRetiredTitle" xml:space="preserve">
+    <value>Modell nicht mehr verfügbar</value>
+  </data>
+  <data name="ModelRetiredFormat" xml:space="preserve">
+    <value>Dein gespeichertes Modell «{0}» wird vom Anbieter nicht mehr angeboten. Wähle ein anderes Modell und speichere.</value>
+  </data>
+  <data name="SearchSection" xml:space="preserve">
+    <value>Suche in Dokumenten</value>
+  </data>
+  <data name="SearchMode" xml:space="preserve">
+    <value>Abschnitte finden über</value>
+  </data>
+  <data name="SearchKeywords" xml:space="preserve">
+    <value>Stichwörter (lokal, ohne zusätzliches Modell)</value>
+  </data>
+  <data name="SearchKeywordsAndMeaning" xml:space="preserve">
+    <value>Stichwörter und Bedeutung (Embedding-Modell)</value>
+  </data>
+  <data name="SearchModeHint" xml:space="preserve">
+    <value>Bedeutung findet auch Abschnitte mit anderen Wörtern oder in einer anderen Sprache. Jeder Abschnitt wird einmal an das Embedding-Modell gesendet; der Index bleibt auf diesem Computer.</value>
+  </data>
+  <data name="EmbeddingModel" xml:space="preserve">
+    <value>Embedding-Modell</value>
+  </data>
+  <data name="EmbeddingModelHint" xml:space="preserve">
+    <value>Nutzt denselben Anbieter und Schlüssel wie das Chat-Modell. Bei einem anderen Modell wird der Index neu aufgebaut.</value>
+  </data>
+  <data name="LibraryIndexingFormat" xml:space="preserve">
+    <value>Bedeutung indexieren {0}/{1} …</value>
+  </data>
+  <data name="LibraryMeaningFailedFormat" xml:space="preserve">
+    <value>{0} Dokumente · {1} Abschnitte bereit, nur Stichwörter: {2}</value>
+  </data>
   <data name="ModelsFailedFormat" xml:space="preserve">
     <value>Modelle konnten nicht geladen werden: {0}</value>
   </data>

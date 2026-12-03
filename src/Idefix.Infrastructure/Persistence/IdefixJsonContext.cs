@@ -14,4 +14,6 @@ namespace Idefix.Infrastructure.Persistence;
 [JsonSerializable(typeof(ChatSession))]
 [JsonSerializable(typeof(List<Project>))]
 [JsonSerializable(typeof(ModelList))]
+[JsonSerializable(typeof(EmbeddingRequest))]
+[JsonSerializable(typeof(EmbeddingResponse))]
 internal sealed partial class IdefixJsonContext : JsonSerializerContext;

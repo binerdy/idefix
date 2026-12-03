@@ -7,7 +7,8 @@ public sealed record LlmSettings(
     Uri? Endpoint,
     string ApiKey,
     string ChatModel,
-    int MaxContextTokens = LlmSettings.DefaultContextTokens)
+    int MaxContextTokens = LlmSettings.DefaultContextTokens,
+    string EmbeddingModel = "")
 {
     public const int DefaultContextTokens = 128_000;
 

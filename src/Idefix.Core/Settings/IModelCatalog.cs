@@ -2,5 +2,5 @@
 
 public interface IModelCatalog
 {
-    Task<IReadOnlyList<string>> ListModelsAsync(LlmSettings settings, CancellationToken cancellationToken);
+    Task<ModelListing> ListModelsAsync(LlmSettings settings, CancellationToken cancellationToken);
 }
