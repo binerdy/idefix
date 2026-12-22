@@ -2,6 +2,7 @@
 using Idefix.Core.Chat;
 using Idefix.Core.Settings;
 using Idefix.Infrastructure.Llm;
+using Idefix.Infrastructure.Pictures;
 
 namespace Idefix.Infrastructure.Persistence;
 
@@ -16,4 +17,5 @@ namespace Idefix.Infrastructure.Persistence;
 [JsonSerializable(typeof(ModelList))]
 [JsonSerializable(typeof(EmbeddingRequest))]
 [JsonSerializable(typeof(EmbeddingResponse))]
+[JsonSerializable(typeof(StoredPictureTexts))]
 internal sealed partial class IdefixJsonContext : JsonSerializerContext;

@@ -44,6 +44,13 @@ The Profile tab SHALL offer the search mode "Keywords" (default) or "Keywords an
 - **WHEN** the provider lists `chat-large` and `text-embed-small`
 - **THEN** `chat-large` is offered as chat model and `text-embed-small` as embedding model
 
+### Requirement: Reading images and scans
+The Profile tab SHALL offer "Read images and scans", off by default, and an optional model for it; without one the chat model is used. The hint SHALL state that page images are sent to the provider. Models whose id contains "ocr" are kept out of the chat model list and offered for images. While the setting is on, the retired-model warning also covers this model. Switching it off SHALL stop a running read.
+
+#### Scenario: Text recognition model suggested
+- **WHEN** the provider lists `chat-large` and `scan-ocr`
+- **THEN** `scan-ocr` is offered as model for images but not as chat model
+
 ### Requirement: Settings tab
 The Settings tab SHALL contain language (System, English, Deutsch (Schweiz)) and the nightly-build opt-in. Language applies immediately. The theme follows daylight and has no setting (see celestial-background).
 

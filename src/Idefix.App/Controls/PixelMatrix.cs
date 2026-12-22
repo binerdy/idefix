@@ -1,16 +1,16 @@
-﻿using Idefix.Core.Mascot;
+﻿using Idefix.App.Services;
+using Idefix.Core.Mascot;
 using Microsoft.UI.Dispatching;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
-using Windows.UI.ViewManagement;
 
 namespace Idefix.App.Controls;
 
 public sealed partial class PixelMatrix : Grid
 {
-    private const int Border = 2;
-    private const double RevealSeconds = 0.9;
-    private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(40);
+    private const int Border = 1;
+    private const double RevealSeconds = 0.35;
+    private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(33);
 
     private static readonly Dictionary<char, SKColor> Palette = new()
     {
@@ -24,15 +24,15 @@ public sealed partial class PixelMatrix : Grid
         ['R'] = new SKColor(0xD9, 0x53, 0x4F),
         ['Y'] = new SKColor(0xF2, 0xC1, 0x4E),
         ['P'] = new SKColor(0xF0, 0x8A, 0x9A),
-        ['Q'] = new SKColor(0xDC, 0xE6, 0xF5),
-        ['L'] = new SKColor(0x8C, 0x9A, 0xB2),
+        ['Q'] = new SKColor(0xFF, 0xEE, 0xBE),
+        ['L'] = new SKColor(0xA8, 0x8F, 0x5E),
         ['D'] = new SKColor(0x8B, 0x6B, 0x4A),
-        ['A'] = new SKColor(0x9F, 0xA6, 0xB2),
+        ['M'] = new SKColor(0xB0, 0x8A, 0x62),
+        ['H'] = new SKColor(0x23, 0x27, 0x31),
     };
 
     private readonly SKXamlCanvas canvas = new();
-    private readonly bool animate = new UISettings().AnimationsEnabled
-        || Environment.GetEnvironmentVariable("IDEFIX_FORCE_ANIMATIONS") == "1";
+    private readonly bool animate = Motion.IsEnabled;
 
     private readonly DateTimeOffset startedAt = TimeProvider.System.GetUtcNow();
     private DispatcherQueueTimer? timer;
@@ -51,14 +51,7 @@ public sealed partial class PixelMatrix : Grid
     private static int Rows => PixelTerrier.CanvasHeight + (2 * Border);
 
     private static double Reveal(double elapsed, int row) =>
-        Math.Clamp((elapsed - (RevealSeconds * row / PixelTerrier.CanvasHeight)) / 0.25, 0, 1);
-
-    private static bool IsEye(char pixel) => pixel is 'E' or 'O';
-
-    private static SKColor Blend(SKColor from, SKColor to, float amount) => new(
-        (byte)(from.Red + ((to.Red - from.Red) * amount)),
-        (byte)(from.Green + ((to.Green - from.Green) * amount)),
-        (byte)(from.Blue + ((to.Blue - from.Blue) * amount)));
+        Math.Clamp((elapsed - (RevealSeconds * (PixelTerrier.CanvasHeight - row) / PixelTerrier.CanvasHeight)) / 0.2, 0, 1);
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -83,8 +76,6 @@ public sealed partial class PixelMatrix : Grid
         var originX = (e.Info.Width - (cell * Columns)) / 2;
         var originY = (e.Info.Height - (cell * Rows)) / 2;
         var frame = PixelTerrier.Compose(this.animate ? Math.Max(0, elapsed - RevealSeconds) : 0);
-        var blinking = this.animate && elapsed % 3.6 is > 3.45;
-        var scanRow = this.animate && elapsed > RevealSeconds ? (int)((elapsed - RevealSeconds) * 12) % (Rows + 8) : -100;
 
         using var paint = new SKPaint { IsAntialias = false, Style = SKPaintStyle.Fill };
         var gap = Math.Max(1f, cell * 0.06f);
@@ -101,17 +92,6 @@ public sealed partial class PixelMatrix : Grid
                 if (!Palette.TryGetValue(pixel, out var color))
                 {
                     continue;
-                }
-
-                if (blinking && IsEye(pixel))
-                {
-                    color = Palette['G'];
-                }
-
-                var glow = Math.Max(0, 1 - (Math.Abs(row - scanRow) / 2.5));
-                if (glow > 0)
-                {
-                    color = Blend(color, new SKColor(0x9F, 0xC8, 0xFF), (float)(glow * 0.25));
                 }
 
                 paint.Color = color.WithAlpha((byte)(255 * Reveal(elapsed, spriteRow)));

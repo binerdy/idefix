@@ -86,7 +86,7 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
         return slug.Length == 0 ? "section" : slug[..Math.Min(slug.Length, 40)].TrimEnd('-');
     }
 
-    private static string Render(DocumentSection section, KnowledgeDocument document) =>
+    private static string Render(DocumentSection section, KnowledgeDocument document, string pictures) =>
         string.Join(
             '\n',
             "---",
@@ -97,6 +97,7 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
             string.Create(CultureInfo.InvariantCulture, $"source-length: {document.Length}"),
             string.Create(CultureInfo.InvariantCulture, $"source-modified: {document.LastWriteUtc.UtcTicks}"),
             string.Create(CultureInfo.InvariantCulture, $"generator: {MarkdownSplitter.GeneratorVersion}"),
+            $"pictures: {pictures}",
             $"body-hash: {Hash(section.Markdown)}",
             "---",
             string.Empty,
@@ -136,6 +137,12 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
     private static string Hash(string markdown) =>
         Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(markdown.ReplaceLineEndings("\n"))))[..16];
 
+    private static string PicturesHash(LoadedDocument loaded)
+    {
+        var lines = loaded.Content.Pages.SelectMany(p => p.Lines.Where(l => l.FromPicture).Select(l => l.Text)).ToList();
+        return lines.Count == 0 ? string.Empty : Hash(string.Join('\n', lines));
+    }
+
     private static Dictionary<string, string> Header(string path)
     {
         var lines = File.ReadLines(path, Utf8).ToList();
@@ -153,7 +160,7 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
         return !string.Equals(Header(path).GetValueOrDefault("body-hash"), Hash(body), StringComparison.Ordinal);
     }
 
-    private static bool NeedsRegeneration(string folder, KnowledgeDocument document)
+    private static bool NeedsRegeneration(string folder, KnowledgeDocument document, string pictures)
     {
         var files = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.md").Order(StringComparer.Ordinal).ToList() : [];
         if (files.Count == 0)
@@ -169,7 +176,8 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
             return true;
         }
 
-        var outdated = header.GetValueOrDefault("generator") != MarkdownSplitter.GeneratorVersion.ToString(CultureInfo.InvariantCulture);
+        var outdated = header.GetValueOrDefault("generator") != MarkdownSplitter.GeneratorVersion.ToString(CultureInfo.InvariantCulture)
+            || (header.GetValueOrDefault("pictures") ?? string.Empty) != pictures;
         return outdated && !files.Exists(IsEdited);
     }
 
@@ -196,7 +204,8 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
     {
         var document = loaded.Document;
         var folder = FolderFor(document);
-        if (rebuild || NeedsRegeneration(folder, document))
+        var pictures = PicturesHash(loaded);
+        if (rebuild || NeedsRegeneration(folder, document, pictures))
         {
             if (Directory.Exists(folder))
             {
@@ -206,7 +215,7 @@ public sealed class MarkdownSectionStore : ISectionStore, IDisposable
             Directory.CreateDirectory(folder);
             foreach (var section in MarkdownSplitter.Split(loaded))
             {
-                await File.WriteAllTextAsync(Path.Combine(folder, FileName(section)), Render(section, document), Utf8, cancellationToken);
+                await File.WriteAllTextAsync(Path.Combine(folder, FileName(section)), Render(section, document, pictures), Utf8, cancellationToken);
             }
 
             this.Writes++;

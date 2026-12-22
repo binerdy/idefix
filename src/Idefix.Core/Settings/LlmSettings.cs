@@ -8,11 +8,14 @@ public sealed record LlmSettings(
     string ApiKey,
     string ChatModel,
     int MaxContextTokens = LlmSettings.DefaultContextTokens,
-    string EmbeddingModel = "")
+    string EmbeddingModel = "",
+    string PictureModel = "")
 {
     public const int DefaultContextTokens = 128_000;
 
     public static LlmSettings Default { get; } = new(LlmProviderKind.Ollama, null, string.Empty, string.Empty);
+
+    public string EffectivePictureModel => string.IsNullOrWhiteSpace(this.PictureModel) ? this.ChatModel : this.PictureModel;
 
     public Uri EffectiveEndpoint => this.Endpoint ?? DefaultEndpoint(this.Provider);
 

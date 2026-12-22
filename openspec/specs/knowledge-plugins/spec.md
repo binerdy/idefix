@@ -63,6 +63,17 @@ Each section file SHALL record the splitter version and a hash of its generated 
 - **WHEN** the user confirms "Markdown neu erstellen" for plugin `Recht`
 - **THEN** all sections of `Recht` are regenerated from the original documents
 
+### Requirement: Text from images and scans
+When enabled, the system SHALL have a model write out PDF pages and Word pictures that carry little or no text and describe charts and pictures on other pages. PDF pages are sent as rendered whole pages, Word pictures individually; small logos are ignored. Results SHALL be stored locally, marked in the Markdown sections as read by a model, and reused until the document or the model changes. Edited sections SHALL NOT be overwritten by them. Three failures in a row stop the run; unread images are reported and retried on the next refresh. When disabled, the library SHALL report how many pages contain only images.
+
+#### Scenario: Scanned page becomes searchable
+- **WHEN** a scanned page is read as "Die Waschküche schliesst um 22 Uhr"
+- **THEN** that text is part of the document's Markdown sections
+
+#### Scenario: Read only once
+- **WHEN** Idefix restarts and the document is unchanged
+- **THEN** its images are not sent again
+
 ### Requirement: Plugin activation scopes
 A plugin SHALL be searchable only if it is enabled globally, included in the project scope (when the project defines one), and not disabled for the current chat session.
 

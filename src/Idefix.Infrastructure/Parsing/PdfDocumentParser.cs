@@ -26,9 +26,10 @@ public sealed class PdfDocumentParser : IDocumentParser
     private static RawPage ReadPage(Page page)
     {
         var words = page.GetWords(NearestNeighbourWordExtractor.Instance).ToList();
+        var hasPictures = PdfPictures.IsWorthReading(page, words.Count);
         if (words.Count == 0)
         {
-            return new RawPage(page.Number, []);
+            return new RawPage(page.Number, [], hasPictures);
         }
 
         var lines = DocstrumBoundingBoxes.Instance.GetBlocks(words)
@@ -38,7 +39,7 @@ public sealed class PdfDocumentParser : IDocumentParser
                 Normalize(line.BoundingBox, page),
                 line.Words.SelectMany(w => w.Letters).Select(l => l.PointSize).DefaultIfEmpty(0).Average()))
             .ToList();
-        return new RawPage(page.Number, lines);
+        return new RawPage(page.Number, lines, hasPictures);
     }
 
     private static double BodySize(IEnumerable<RawLine> lines)
@@ -82,10 +83,13 @@ public sealed class PdfDocumentParser : IDocumentParser
         }
     }
 
-    private sealed record RawPage(int Number, IReadOnlyList<RawLine> Lines)
+    private sealed record RawPage(int Number, IReadOnlyList<RawLine> Lines, bool HasPictures)
     {
         public DocumentPage ToPage(double bodySize) => new(
             this.Number,
-            this.Lines.Select((line, index) => new TextLine(index + 1, line.Text, line.Bounds, line.HeadingLevel(bodySize))).ToList());
+            this.Lines.Select((line, index) => new TextLine(index + 1, line.Text, line.Bounds, line.HeadingLevel(bodySize))).ToList())
+        {
+            PictureIds = this.HasPictures ? [PdfPictures.PageId(this.Number)] : [],
+        };
     }
 }

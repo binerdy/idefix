@@ -2,12 +2,14 @@
 using Idefix.Core.Documents;
 using Idefix.Core.Knowledge;
 using Idefix.Core.Markdown;
+using Idefix.Core.Pictures;
 using Idefix.Core.Settings;
 using Idefix.Infrastructure.Agent;
 using Idefix.Infrastructure.Knowledge;
 using Idefix.Infrastructure.Llm;
 using Idefix.Infrastructure.Markdown;
 using Idefix.Infrastructure.Parsing;
+using Idefix.Infrastructure.Pictures;
 using Idefix.Infrastructure.Search;
 
 namespace Idefix.Infrastructure;
@@ -27,7 +29,8 @@ public sealed class IdefixRuntime : IDisposable
         IAnswerEngine answerEngine,
         KnowledgeWatcher watcher,
         EmbeddingIndex? embeddings,
-        HybridSectionSearch? hybrid)
+        HybridSectionSearch? hybrid,
+        PictureReadingLibrary? pictures)
     {
         this.Settings = settings;
         this.Catalog = catalog;
@@ -38,6 +41,7 @@ public sealed class IdefixRuntime : IDisposable
         this.search = search;
         this.Embeddings = embeddings;
         this.Hybrid = hybrid;
+        this.Pictures = pictures;
         this.watcher = watcher;
         this.watcher.Changed += (_, _) => this.KnowledgeChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -60,12 +64,16 @@ public sealed class IdefixRuntime : IDisposable
 
     public HybridSectionSearch? Hybrid { get; }
 
-    public static IdefixRuntime Create(IdefixSettings settings, HttpClient httpClient, TimeProvider timeProvider, string dataDirectory)
+    public PictureReadingLibrary? Pictures { get; }
+
+    public static IdefixRuntime Create(IdefixSettings settings, HttpClient httpClient, TimeProvider timeProvider, string dataDirectory, IPictureSource pictureSource)
     {
         Directory.CreateDirectory(settings.RootDirectory);
         var catalog = new FileSystemKnowledgeCatalog();
         var parser = CompositeDocumentParser.CreateDefault();
-        var library = new DocumentLibrary(settings.RootDirectory, catalog, parser);
+        var documents = new DocumentLibrary(settings.RootDirectory, catalog, parser);
+        var pictures = settings.ReadPictures ? CreatePictureReading(settings.Llm, httpClient, dataDirectory, documents, pictureSource) : null;
+        var library = (IDocumentLibrary?)pictures ?? documents;
         var sections = new MarkdownSectionStore();
         var search = new LuceneSectionSearch();
         var usesMeaning = settings.Search == SearchMode.KeywordsAndMeaning && !string.IsNullOrWhiteSpace(settings.Llm.EmbeddingModel);
@@ -81,7 +89,7 @@ public sealed class IdefixRuntime : IDisposable
             new AnswerEngineOptions(settings.PrePrompt, settings.Llm.MaxContextTokens),
             timeProvider);
         var watcher = new KnowledgeWatcher(settings.RootDirectory, TimeSpan.FromSeconds(2), timeProvider);
-        return new IdefixRuntime(settings, catalog, parser, library, sections, search, engine, watcher, embeddings, hybrid);
+        return new IdefixRuntime(settings, catalog, parser, library, sections, search, engine, watcher, embeddings, hybrid, pictures);
     }
 
     public IReadOnlyList<KnowledgePlugin> Plugins() => this.Catalog.DiscoverPlugins(this.Settings.RootDirectory);
@@ -95,5 +103,12 @@ public sealed class IdefixRuntime : IDisposable
         this.search.Dispose();
         this.Embeddings?.Dispose();
         (this.Sections as IDisposable)?.Dispose();
+    }
+
+    private static PictureReadingLibrary CreatePictureReading(LlmSettings llm, HttpClient httpClient, string dataDirectory, DocumentLibrary documents, IPictureSource source)
+    {
+        var model = llm.EffectivePictureModel;
+        var reader = new ChatModelPictureReader(LlmClients.CreateKernel(llm with { ChatModel = model }, httpClient), model);
+        return new PictureReadingLibrary(documents, source, reader, new PictureTextStore(Path.Combine(dataDirectory, "pictures"), model));
     }
 }

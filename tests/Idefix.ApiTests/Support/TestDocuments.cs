@@ -62,6 +62,55 @@ internal static class TestDocuments
         return path;
     }
 
+    public static byte[] Png() => Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC");
+
+    public static string WritePicturePdf(string path, params (string Text, PdfRectangle? Picture, int Bars)[] pages)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        foreach (var (text, picture, bars) in pages)
+        {
+            var page = builder.AddPage(PdfPageSize.A4);
+            if (picture is { } box)
+            {
+                page.AddPng(Png(), box);
+            }
+
+            for (var i = 0; i < bars; i++)
+            {
+                page.DrawRectangle(new PdfPoint(100 + (i * 40), 300), 25, 40 + (i * 20), 1, fill: true);
+            }
+
+            if (text.Length > 0)
+            {
+                page.AddText(text, 8, new PdfPoint(60, 760), font);
+            }
+        }
+
+        File.WriteAllBytes(path, builder.Build());
+        return path;
+    }
+
+    public static string WritePictureDocx(string path, string text, long widthEmu, long heightEmu)
+    {
+        WriteDocx(path, text, "Bild:");
+        using var document = WordprocessingDocument.Open(path, isEditable: true);
+        var main = document.MainDocumentPart!;
+        var part = main.AddImagePart(ImagePartType.Png);
+        using (var stream = new MemoryStream(Png()))
+        {
+            part.FeedData(stream);
+        }
+
+        var drawing = new Drawing($"""
+            <w:drawing xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><wp:anchor simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>635000</wp:posOffset></wp:positionV><wp:extent cx="{widthEmu}" cy="{heightEmu}"/><wp:wrapNone/><wp:docPr id="1" name="Bild"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Bild"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="{main.GetIdOfPart(part)}"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing>
+            """);
+        main.Document!.Body!.Descendants<Paragraph>().Last().AppendChild(new Run()).AppendChild(drawing);
+        main.Document.Save();
+        return path;
+    }
+
     public static void Touch(string path, DateTimeOffset lastWrite) => File.SetLastWriteTimeUtc(path, lastWrite.UtcDateTime);
 
     private static string[] Lines(string page) => page.Split('\n');
