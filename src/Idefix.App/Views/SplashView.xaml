@@ -7,12 +7,21 @@
              RequestedTheme="Dark">
 
   <Grid Background="#0F1115">
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-      <controls:PixelMatrix Width="320" Height="310" />
-      <TextBlock Text="Idefix" FontSize="40" FontWeight="SemiBold" Foreground="#F2F2F2" HorizontalAlignment="Center" Margin="0,8,0,0" />
+    <controls:CelestialLayer />
+    <Rectangle IsHitTestVisible="False">
+      <Rectangle.Fill>
+        <RadialGradientBrush Center="0.5,0.4" GradientOrigin="0.5,0.4" RadiusX="0.4" RadiusY="0.55">
+          <GradientStop Offset="0" Color="#339FC8FF" />
+          <GradientStop Offset="0.45" Color="#129FC8FF" />
+          <GradientStop Offset="1" Color="#009FC8FF" />
+        </RadialGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <StackPanel x:Name="Stage" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+      <controls:PixelMatrix Width="360" Height="350" />
+      <TextBlock Text="Idefix" FontSize="44" FontWeight="SemiBold" Foreground="#F2F2F2" HorizontalAlignment="Center" />
       <TextBlock Text="{x:Bind vm:SplashViewModel.Version}" FontSize="13" Foreground="#8A8F99" HorizontalAlignment="Center" />
-      <ProgressBar Width="320" Margin="0,22,0,0" Minimum="0" Maximum="1"
-                   Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Foreground="#9FC8FF" Background="#23262D" />
+      <ProgressBar x:Name="Bar" Width="280" Margin="0,24,0,4" Minimum="0" Maximum="1" Foreground="#9FC8FF" Background="#23262D" />
       <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="13" Foreground="#B4B9C2" HorizontalAlignment="Center"
                  TextTrimming="CharacterEllipsis" MaxWidth="420" />
     </StackPanel>

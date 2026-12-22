@@ -33,7 +33,8 @@ public sealed partial class IdefixApplication : Application
 
         Strings.Initialize(AppLanguage.System);
         var splash = new SplashViewModel();
-        this.window.Content = new SplashView(splash);
+        var splashView = new SplashView(splash);
+        this.window.Content = splashView;
         this.ApplyCaptionColors(ElementTheme.Dark);
         this.window.Activate();
         var shown = Stopwatch.StartNew();
@@ -64,7 +65,12 @@ public sealed partial class IdefixApplication : Application
             await Task.Delay(remaining);
         }
 
+        // A minimized window may not run animations, and the shell must open regardless.
+        await splashView.LeaveAsync().WaitAsync(TimeSpan.FromMilliseconds(400)).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        shell.Opacity = 0;
         this.Show(shell);
+        await Motion.AnimateAsync(shell, "Opacity", to: 1, TimeSpan.FromMilliseconds(250)).WaitAsync(TimeSpan.FromMilliseconds(600)).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        shell.Opacity = 1;
     }
 
     private static async Task ReportKnowledgeAsync(AppServices app, SplashViewModel splash)
