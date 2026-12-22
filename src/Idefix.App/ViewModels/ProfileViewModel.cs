@@ -24,6 +24,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         this.UpdateStatus = string.Empty;
         this.RetiredModelWarning = string.Empty;
         this.EmbeddingModel = string.Empty;
+        this.PictureModel = string.Empty;
         this.Load();
     }
 
@@ -38,6 +39,8 @@ public sealed partial class ProfileViewModel : ObservableObject
     public ObservableCollection<string> AvailableModels { get; } = [];
 
     public ObservableCollection<string> EmbeddingModels { get; } = [];
+
+    public ObservableCollection<string> PictureModels { get; } = [];
 
     public string Version { get; } = Strings.Format(
         "VersionFormat",
@@ -77,6 +80,12 @@ public sealed partial class ProfileViewModel : ObservableObject
     public bool UsesMeaning => this.SearchModeIndex == (int)SearchMode.KeywordsAndMeaning;
 
     [ObservableProperty]
+    public partial bool ReadPictures { get; set; }
+
+    [ObservableProperty]
+    public partial string PictureModel { get; set; }
+
+    [ObservableProperty]
     public partial int LanguageIndex { get; set; }
 
     [ObservableProperty]
@@ -112,6 +121,8 @@ public sealed partial class ProfileViewModel : ObservableObject
         this.PrePrompt = settings.PrePrompt;
         this.SearchModeIndex = (int)settings.Search;
         this.EmbeddingModel = settings.Llm.EmbeddingModel;
+        this.ReadPictures = settings.ReadPictures;
+        this.PictureModel = settings.Llm.PictureModel;
         this.LanguageIndex = (int)settings.Language;
         this.NightlyUpdates = settings.NightlyUpdates;
         this.UpdateStatus = this.services.UpdateStatusText;
@@ -176,6 +187,7 @@ public sealed partial class ProfileViewModel : ObservableObject
             Llm = this.BuildLlm(),
             PrePrompt = this.PrePrompt,
             Search = (SearchMode)this.SearchModeIndex,
+            ReadPictures = this.ReadPictures,
             Language = (AppLanguage)this.LanguageIndex,
             NightlyUpdates = this.NightlyUpdates,
         };
@@ -199,6 +211,8 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private static bool IsEmbeddingModel(string model) => model.Contains("embed", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsTextRecognitionModel(string model) => model.Contains("ocr", StringComparison.OrdinalIgnoreCase);
+
     private static void Refill(ObservableCollection<string> target, IEnumerable<string> models)
     {
         target.Clear();
@@ -214,12 +228,14 @@ public sealed partial class ProfileViewModel : ObservableObject
     private void ShowModels(ModelListing listing)
     {
         // Refilling the items of an editable ComboBox clears its text, which would wipe the chosen model.
-        var (chat, embedding) = (this.ChatModel, this.EmbeddingModel);
+        var (chat, embedding, picture) = (this.ChatModel, this.EmbeddingModel, this.PictureModel);
         var embedders = listing.Models.Where(IsEmbeddingModel).ToList();
-        var talkers = listing.Models.Except(embedders).ToList();
+        var readers = listing.Models.Except(embedders).ToList();
+        var talkers = readers.Where(m => !IsTextRecognitionModel(m)).ToList();
         Refill(this.AvailableModels, talkers.Count > 0 ? talkers : listing.Models);
         Refill(this.EmbeddingModels, embedders.Count > 0 ? embedders : listing.Models);
-        (this.ChatModel, this.EmbeddingModel) = (chat, embedding);
+        Refill(this.PictureModels, readers);
+        (this.ChatModel, this.EmbeddingModel, this.PictureModel) = (chat, embedding, picture);
         if (!string.IsNullOrWhiteSpace(this.Endpoint) && this.BuildLlm().EffectiveEndpoint != listing.Endpoint)
         {
             this.Endpoint = listing.Endpoint.ToString();
@@ -235,7 +251,17 @@ public sealed partial class ProfileViewModel : ObservableObject
         var saved = settings.Llm;
         var sameProvider = this.lastListing is { } listing
             && (listing.Endpoint == saved.EffectiveEndpoint || listing.Endpoint == new Uri(saved.EffectiveEndpoint, "v1/"));
-        string[] inUse = settings.Search == SearchMode.KeywordsAndMeaning ? [saved.ChatModel, saved.EmbeddingModel] : [saved.ChatModel];
+        List<string> inUse = [saved.ChatModel];
+        if (settings.Search == SearchMode.KeywordsAndMeaning)
+        {
+            inUse.Add(saved.EmbeddingModel);
+        }
+
+        if (settings.ReadPictures)
+        {
+            inUse.Add(saved.EffectivePictureModel);
+        }
+
         var retired = sameProvider ? inUse.FirstOrDefault(this.lastListing!.HasRetired) : null;
         this.RetiredModelWarning = retired is null ? string.Empty : Strings.Format("ModelRetiredFormat", retired);
     }
@@ -243,6 +269,6 @@ public sealed partial class ProfileViewModel : ObservableObject
     private LlmSettings BuildLlm()
     {
         var endpoint = Uri.TryCreate(this.Endpoint.Trim(), UriKind.Absolute, out var parsed) ? LlmSettings.AsBaseAddress(parsed) : null;
-        return new LlmSettings((LlmProviderKind)this.ProviderIndex, endpoint, this.ApiKey.Trim(), this.ChatModel.Trim(), ContextTokens(this.MaxContextTokens), this.EmbeddingModel.Trim());
+        return new LlmSettings((LlmProviderKind)this.ProviderIndex, endpoint, this.ApiKey.Trim(), this.ChatModel.Trim(), ContextTokens(this.MaxContextTokens), this.EmbeddingModel.Trim(), this.PictureModel.Trim());
     }
 }

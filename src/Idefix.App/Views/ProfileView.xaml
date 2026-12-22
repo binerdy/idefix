@@ -70,6 +70,17 @@
           <TextBlock Text="{x:Bind services:Strings.Get('EmbeddingModelHint')}" Style="{StaticResource HintTextStyle}" />
         </StackPanel>
 
+        <TextBlock Text="{x:Bind services:Strings.Get('PicturesSection')}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <StackPanel Spacing="6">
+          <ToggleSwitch Header="{x:Bind services:Strings.Get('ReadPictures')}" IsOn="{x:Bind ViewModel.ReadPictures, Mode=TwoWay}" />
+          <TextBlock Text="{x:Bind services:Strings.Get('ReadPicturesHint')}" Style="{StaticResource HintTextStyle}" />
+        </StackPanel>
+        <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.ReadPictures, Mode=OneWay}">
+          <ComboBox Header="{x:Bind services:Strings.Get('PictureModel')}" IsEditable="True" MinWidth="260"
+                    ItemsSource="{x:Bind ViewModel.PictureModels}" Text="{x:Bind ViewModel.PictureModel, Mode=TwoWay}" />
+          <TextBlock Text="{x:Bind services:Strings.Get('PictureModelHint')}" Style="{StaticResource HintTextStyle}" />
+        </StackPanel>
+
         <TextBlock Text="{x:Bind services:Strings.Get('Behaviour')}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <StackPanel Spacing="6">
           <TextBox Header="{x:Bind services:Strings.Get('PrePrompt')}" Text="{x:Bind ViewModel.PrePrompt, Mode=TwoWay}"

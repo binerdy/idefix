@@ -3,6 +3,7 @@ using System.Globalization;
 using Idefix.Core.Chat;
 using Idefix.Core.Knowledge;
 using Idefix.Core.Markdown;
+using Idefix.Core.Pictures;
 using Idefix.Core.Settings;
 using Idefix.Core.Updates;
 using Idefix.Infrastructure;
@@ -34,6 +35,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
     private readonly DispatcherQueue dispatcher;
     private readonly SemaphoreSlim readingGate = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource runtimeLifetime;
     private bool readPending;
 
     private AppServices(ISettingsStore settingsStore, ISessionStore sessionStore, IdefixSettings settings, DispatcherQueue dispatcher)
@@ -42,6 +44,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         this.Sessions = sessionStore;
         this.Settings = settings;
         this.dispatcher = dispatcher;
+        this.runtimeLifetime = CancellationTokenSource.CreateLinkedTokenSource(this.lifetime.Token);
         this.HttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         this.Models = new OpenAiCompatibleModelCatalog(this.HttpClient);
         this.Updates = new VelopackUpdateService(Repository);
@@ -110,7 +113,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         var previous = this.Settings;
         this.Settings = settings;
         await this.settingsStore.SaveAsync(settings, this.lifetime.Token);
-        if (previous.RootDirectory != settings.RootDirectory || previous.Llm != settings.Llm || previous.PrePrompt != settings.PrePrompt || previous.Search != settings.Search)
+        if (previous.RootDirectory != settings.RootDirectory || previous.Llm != settings.Llm || previous.PrePrompt != settings.PrePrompt || previous.Search != settings.Search || previous.ReadPictures != settings.ReadPictures)
         {
             this.RebuildRuntime(readLibrary: true);
         }
@@ -144,7 +147,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Background reading reports errors in the UI instead of crashing.")]
     public async Task ReadLibraryAsync(IProgress<LibraryProgress>? observer)
     {
-        if (this.Runtime is not { } runtime)
+        if (this.Runtime is null)
         {
             return;
         }
@@ -161,31 +164,24 @@ public sealed partial class AppServices : ObservableObject, IDisposable
             {
                 this.readPending = false;
                 this.OnUi(() => this.IsReading = true);
-                var started = this.Time.GetTimestamp();
-                var progress = new Progress<LibraryProgress>(p =>
+                if (this.Runtime is { } runtime)
                 {
-                    observer?.Report(p);
-                    if (this.Time.GetElapsedTime(started) >= ReadingStatusDelay || string.IsNullOrEmpty(this.LibraryStatus))
-                    {
-                        this.OnUi(() => this.LibraryStatus = Strings.Format("LibraryReadingFormat", Math.Min(p.Completed + 1, p.Total), p.Total));
-                    }
-                });
-                var snapshot = await Task.Run(() => runtime.Library.LoadAsync(plugins: null, progress, this.lifetime.Token), this.lifetime.Token);
-                var sections = await Task.Run(() => runtime.Sections.SynchronizeAsync(snapshot.Documents, this.lifetime.Token), this.lifetime.Token);
-                await runtime.Sections.PruneAsync(snapshot.Documents.Select(d => d.Document).ToList(), this.lifetime.Token);
-                var meaningFailure = await this.IndexMeaningAsync(runtime, sections, started);
-                var status = LibraryStatusFor(snapshot, sections, meaningFailure);
-                this.OnUi(() => this.LibraryStatus = status);
+                    await this.ReadLibraryAsync(runtime, observer, this.runtimeLifetime.Token);
+                }
+                else
+                {
+                    this.OnUi(() => this.LibraryStatus = string.Empty);
+                }
             }
-            while (this.readPending && ReferenceEquals(runtime, this.Runtime));
+            while (this.readPending);
         }
-        catch (OperationCanceledException) when (this.lifetime.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!this.lifetime.IsCancellationRequested)
         {
             this.OnUi(() => this.LibraryStatus = Strings.Format("LibraryFailedFormat", ex.Message));
+        }
+        catch (OperationCanceledException)
+        {
+            this.readPending = false;
         }
         finally
         {
@@ -238,6 +234,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
     public void Dispose()
     {
         this.lifetime.Cancel();
+        this.runtimeLifetime.Dispose();
         this.lifetime.Dispose();
         this.Runtime?.Dispose();
         this.HttpClient.Dispose();
@@ -278,16 +275,27 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         return IdefixSettings.CreateDefault(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), await WindowsFirstNameAsync());
     }
 
-    private static string LibraryStatusFor(LibrarySnapshot snapshot, IReadOnlyList<DocumentSection> sections, string? meaningFailure)
+    private static string LibraryStatusFor(LibrarySnapshot snapshot, IReadOnlyList<DocumentSection> sections, string? meaningFailure, PictureReadingResult? pictures, bool readsPictures)
     {
         if (snapshot.Failures.Count > 0)
         {
             return Strings.Format("LibraryFailuresFormat", snapshot.Failures.Count, snapshot.Failures[0].Reason.ReplaceLineEndings(" "));
         }
 
-        return meaningFailure is null
-            ? Strings.Format("LibraryReadyFormat", snapshot.Documents.Count, sections.Count, FormatTokens(sections.Sum(s => s.EstimatedTokens)))
-            : Strings.Format("LibraryMeaningFailedFormat", snapshot.Documents.Count, sections.Count, meaningFailure.ReplaceLineEndings(" "));
+        if (pictures is { Unread: > 0 })
+        {
+            return Strings.Format("LibraryPicturesFailedFormat", snapshot.Documents.Count, sections.Count, pictures.Unread, (pictures.Reason ?? string.Empty).ReplaceLineEndings(" "));
+        }
+
+        if (meaningFailure is not null)
+        {
+            return Strings.Format("LibraryMeaningFailedFormat", snapshot.Documents.Count, sections.Count, meaningFailure.ReplaceLineEndings(" "));
+        }
+
+        var unread = readsPictures ? 0 : snapshot.Documents.Sum(d => d.Content.Pages.Count(p => p.IsPictureOnly));
+        return unread > 0
+            ? Strings.Format("LibraryUnreadPagesFormat", snapshot.Documents.Count, sections.Count, unread)
+            : Strings.Format("LibraryReadyFormat", snapshot.Documents.Count, sections.Count, FormatTokens(sections.Sum(s => s.EstimatedTokens)));
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Account details are optional; the account name is a fine fallback.")]
@@ -309,8 +317,56 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         return Environment.UserName;
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A runtime replaced while reading fails in many ways, all of them irrelevant.")]
+    private async Task ReadLibraryAsync(IdefixRuntime runtime, IProgress<LibraryProgress>? observer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var status = await this.IndexLibraryAsync(runtime, observer, pictures: null, cancellationToken);
+            if (runtime.Pictures is { } reading)
+            {
+                var progress = new Progress<LibraryProgress>(p => this.ShowProgress("LibraryPicturesFormat", Math.Min(p.Completed + 1, p.Total), p.Total, cancellationToken));
+                var pictures = await Task.Run(() => reading.ReadPicturesAsync(progress, cancellationToken), cancellationToken);
+                status = pictures is { Read: 0, Unread: 0 } ? status : await this.IndexLibraryAsync(runtime, observer, pictures, cancellationToken);
+            }
+
+            this.OnUi(() => this.LibraryStatus = status);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested && !this.lifetime.IsCancellationRequested)
+        {
+            // The settings changed: this runtime is disposed, and the read for its successor is already pending.
+            this.readPending = true;
+        }
+    }
+
+    private async Task<string> IndexLibraryAsync(IdefixRuntime runtime, IProgress<LibraryProgress>? observer, PictureReadingResult? pictures, CancellationToken cancellationToken)
+    {
+        var started = this.Time.GetTimestamp();
+        var progress = new Progress<LibraryProgress>(p =>
+        {
+            observer?.Report(p);
+            if (this.Time.GetElapsedTime(started) >= ReadingStatusDelay || string.IsNullOrEmpty(this.LibraryStatus))
+            {
+                this.ShowProgress("LibraryReadingFormat", Math.Min(p.Completed + 1, p.Total), p.Total, cancellationToken);
+            }
+        });
+        var snapshot = await Task.Run(() => runtime.Library.LoadAsync(plugins: null, progress, cancellationToken), cancellationToken);
+        var sections = await Task.Run(() => runtime.Sections.SynchronizeAsync(snapshot.Documents, cancellationToken), cancellationToken);
+        await runtime.Sections.PruneAsync(snapshot.Documents.Select(d => d.Document).ToList(), cancellationToken);
+        var meaningFailure = await this.IndexMeaningAsync(runtime, sections, started, cancellationToken);
+        return LibraryStatusFor(snapshot, sections, meaningFailure, pictures, runtime.Pictures is not null);
+    }
+
+    private void ShowProgress(string format, int current, int total, CancellationToken cancellationToken)
+    {
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            this.OnUi(() => this.LibraryStatus = Strings.Format(format, current, total));
+        }
+    }
+
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Without the embedding model the keyword search still answers; the reason is shown in the status.")]
-    private async Task<string?> IndexMeaningAsync(IdefixRuntime runtime, IReadOnlyList<DocumentSection> sections, long started)
+    private async Task<string?> IndexMeaningAsync(IdefixRuntime runtime, IReadOnlyList<DocumentSection> sections, long started, CancellationToken cancellationToken)
     {
         if (runtime.Embeddings is not { } embeddings)
         {
@@ -321,15 +377,15 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         {
             if (this.Time.GetElapsedTime(started) >= ReadingStatusDelay)
             {
-                this.OnUi(() => this.LibraryStatus = Strings.Format("LibraryIndexingFormat", p.Completed, p.Total));
+                this.ShowProgress("LibraryIndexingFormat", p.Completed, p.Total, cancellationToken);
             }
         });
         try
         {
-            await Task.Run(() => embeddings.EnsureAsync(sections, progress, this.lifetime.Token), this.lifetime.Token);
+            await Task.Run(() => embeddings.EnsureAsync(sections, progress, cancellationToken), cancellationToken);
             return null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             return ex.Message;
         }
@@ -341,6 +397,9 @@ public sealed partial class AppServices : ObservableObject, IDisposable
         if (this.Runtime is { } old)
         {
             old.KnowledgeChanged -= this.OnKnowledgeChanged;
+            this.runtimeLifetime.Cancel();
+            this.runtimeLifetime.Dispose();
+            this.runtimeLifetime = CancellationTokenSource.CreateLinkedTokenSource(this.lifetime.Token);
             old.Dispose();
             this.Runtime = null;
         }
@@ -352,7 +411,7 @@ public sealed partial class AppServices : ObservableObject, IDisposable
 
         try
         {
-            this.Runtime = IdefixRuntime.Create(this.Settings, this.HttpClient, this.Time, DataDirectory);
+            this.Runtime = IdefixRuntime.Create(this.Settings, this.HttpClient, this.Time, DataDirectory, new WindowsPictureSource());
             this.Runtime.KnowledgeChanged += this.OnKnowledgeChanged;
             if (readLibrary)
             {

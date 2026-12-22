@@ -8,7 +8,8 @@ public sealed record IdefixSettings(
     AppLanguage Language,
     bool NightlyUpdates,
     IReadOnlyList<string> DisabledPlugins,
-    SearchMode Search = SearchMode.Keywords)
+    SearchMode Search = SearchMode.Keywords,
+    bool ReadPictures = false)
 {
     public static IdefixSettings CreateDefault(string userProfileDirectory, string firstName) => new(
         firstName,

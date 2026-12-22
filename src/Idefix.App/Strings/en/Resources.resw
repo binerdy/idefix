@@ -153,6 +153,30 @@
   <data name="EmbeddingModelHint" xml:space="preserve">
     <value>Uses the same provider and key as the chat model. Choosing another model builds the index again.</value>
   </data>
+  <data name="PicturesSection" xml:space="preserve">
+    <value>Images and scans</value>
+  </data>
+  <data name="ReadPictures" xml:space="preserve">
+    <value>Read images and scans</value>
+  </data>
+  <data name="ReadPicturesHint" xml:space="preserve">
+    <value>A model writes out scanned pages and describes charts and pictures in PDF and Word files, so they can be found. PDF pages with images are sent as whole pages, Word pictures one by one, to your provider: once, and again when the file or the model changes. This can take a while and may cost money.</value>
+  </data>
+  <data name="PictureModel" xml:space="preserve">
+    <value>Model for images</value>
+  </data>
+  <data name="PictureModelHint" xml:space="preserve">
+    <value>Leave empty to use the chat model. The model must be able to read images. Check important numbers in the original.</value>
+  </data>
+  <data name="LibraryPicturesFormat" xml:space="preserve">
+    <value>Reading images {0}/{1}…</value>
+  </data>
+  <data name="LibraryPicturesFailedFormat" xml:space="preserve">
+    <value>{0} documents · {1} sections ready, {2} images not read: {3}</value>
+  </data>
+  <data name="LibraryUnreadPagesFormat" xml:space="preserve">
+    <value>{0} documents · {1} sections ready, {2} pages contain only images and were not read</value>
+  </data>
   <data name="LibraryIndexingFormat" xml:space="preserve">
     <value>Indexing meaning {0}/{1}…</value>
   </data>

@@ -53,10 +53,15 @@ public static class CitationLocator
         }
 
         var bestIndex = scores.IndexOf(best);
+        if (page.Lines[bestIndex].FromPicture)
+        {
+            return located;
+        }
+
         var first = bestIndex;
         var last = bestIndex;
         var threshold = (best + 1) / 2;
-        while (last - first + 1 < MaximumLines && last + 1 < scores.Count && scores[last + 1] >= threshold)
+        while (last - first + 1 < MaximumLines && last + 1 < scores.Count && !page.Lines[last + 1].FromPicture && scores[last + 1] >= threshold)
         {
             last++;
         }

@@ -153,6 +153,30 @@
   <data name="EmbeddingModelHint" xml:space="preserve">
     <value>Nutzt denselben Anbieter und Schlüssel wie das Chat-Modell. Bei einem anderen Modell wird der Index neu aufgebaut.</value>
   </data>
+  <data name="PicturesSection" xml:space="preserve">
+    <value>Bilder und Scans</value>
+  </data>
+  <data name="ReadPictures" xml:space="preserve">
+    <value>Bilder und Scans lesen</value>
+  </data>
+  <data name="ReadPicturesHint" xml:space="preserve">
+    <value>Ein Modell schreibt gescannte Seiten ab und beschreibt Diagramme und Bilder in PDF- und Word-Dateien, damit sie gefunden werden. PDF-Seiten mit Bildern gehen als ganze Seite, Word-Bilder einzeln an deinen Anbieter: einmal, und erneut, wenn sich die Datei oder das Modell ändert. Das kann dauern und etwas kosten.</value>
+  </data>
+  <data name="PictureModel" xml:space="preserve">
+    <value>Modell für Bilder</value>
+  </data>
+  <data name="PictureModelHint" xml:space="preserve">
+    <value>Leer lassen, um das Chat-Modell zu verwenden. Das Modell muss Bilder lesen können. Prüfe wichtige Zahlen im Original.</value>
+  </data>
+  <data name="LibraryPicturesFormat" xml:space="preserve">
+    <value>Lese Bilder {0}/{1} …</value>
+  </data>
+  <data name="LibraryPicturesFailedFormat" xml:space="preserve">
+    <value>{0} Dokumente · {1} Abschnitte bereit, {2} Bilder nicht gelesen: {3}</value>
+  </data>
+  <data name="LibraryUnreadPagesFormat" xml:space="preserve">
+    <value>{0} Dokumente · {1} Abschnitte bereit, {2} Seiten enthalten nur Bilder und wurden nicht gelesen</value>
+  </data>
   <data name="LibraryIndexingFormat" xml:space="preserve">
     <value>Bedeutung indexieren {0}/{1} …</value>
   </data>

@@ -1,4 +1,5 @@
-﻿using DocumentFormat.OpenXml.Packaging;
+﻿using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Idefix.Core.Documents;
 
@@ -11,38 +12,51 @@ public sealed class DocxDocumentParser : IDocumentParser
     public ParsedDocument Parse(string path)
     {
         using var document = WordprocessingDocument.Open(path, isEditable: false);
-        var body = document.MainDocumentPart?.Document?.Body;
-        if (body is null)
+        var main = document.MainDocumentPart;
+        if (main?.Document?.Body is not { } body)
         {
             return new ParsedDocument([]);
         }
 
         var pages = new List<DocumentPage>();
         var lines = new List<TextLine>();
+        var pictures = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void CompletePage()
+        {
+            pages.Add(new DocumentPage(pages.Count + 1, lines) { PictureIds = pictures });
+            lines = [];
+            pictures = [];
+        }
+
         foreach (var paragraph in body.Descendants<Paragraph>())
         {
             if (StartsNewPage(paragraph) && lines.Count > 0)
             {
-                pages.Add(new DocumentPage(pages.Count + 1, lines));
-                lines = [];
+                CompletePage();
             }
 
-            lines.Add(new TextLine(lines.Count + 1, paragraph.InnerText, Bounds: null, HeadingLevel(paragraph)));
+            lines.Add(new TextLine(lines.Count + 1, Text(paragraph), Bounds: null, HeadingLevel(paragraph)));
+            pictures.AddRange(DocxPictures.Find(paragraph, main).Where(seen.Add));
 
             if (ContainsPageBreak(paragraph))
             {
-                pages.Add(new DocumentPage(pages.Count + 1, lines));
-                lines = [];
+                CompletePage();
             }
         }
 
         if (lines.Count > 0 || pages.Count == 0)
         {
-            pages.Add(new DocumentPage(pages.Count + 1, lines));
+            CompletePage();
         }
 
         return new ParsedDocument(pages);
     }
+
+    // InnerText would also return the position values of floating pictures, e.g. "center" or "635000".
+    private static string Text(Paragraph paragraph) =>
+        string.Concat(paragraph.Descendants<OpenXmlLeafTextElement>().Where(t => !DocxPictures.IsLayout(t)).Select(t => t.Text));
 
     private static int HeadingLevel(Paragraph paragraph)
     {
